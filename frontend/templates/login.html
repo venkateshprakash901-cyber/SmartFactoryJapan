@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In | SmartFactory Japan Safety Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+</head>
+<body>
+  <canvas id="bg3d" aria-hidden="true"></canvas>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <div class="auth-shell">
+    <!-- Left Hero Brand Column -->
+    <section class="hero">
+      <div class="brand-lockup">
+        <div class="hazard-mark"></div>
+        <div>
+          <strong>SMARTFACTORY JAPAN</strong>
+          <span>AI FLOOR SAFETY CONTROL PLATFORM</span>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <div class="hero-tag"><span class="dot"></span> DIGITAL TWIN ACTIVE</div>
+        <h1>Real-time factory safety intelligence in 3D.</h1>
+        <p>Monitor PPE compliance, forklift proximity corridors, restricted-zone intrusions, and live camera detections from a single command console.</p>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feat">
+          <b>3D Twin</b>
+          <span>Live floor spatial tracking</span>
+        </div>
+        <div class="feat">
+          <b>PPE AI</b>
+          <span>Helmet, vest &amp; mask analytics</span>
+        </div>
+        <div class="feat">
+          <b>Zones</b>
+          <span>Polygon intrusion alerts</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Auth Card -->
+    <section class="card-wrap">
+      <div class="auth-card">
+        <div class="card-head">
+          <span class="crumb">OPERATOR ACCESS</span>
+          <h2 id="formHeading">Sign in to Control Room</h2>
+        </div>
+
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="active" data-mode="login" role="tab">Sign In</button>
+          <button type="button" data-mode="register" role="tab">Create Account</button>
+        </div>
+
+        <div class="alert-box" id="authAlert" role="alert"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form" autocomplete="on">
+          <div class="field">
+            <label for="loginEmail">Work Email</label>
+            <input id="loginEmail" type="email" placeholder="operator@smartfactory.jp" required autocomplete="email">
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <div class="pw-wrap">
+              <input id="loginPassword" type="password" placeholder="Enter your password" required autocomplete="current-password">
+              <button type="button" class="pw-toggle" data-target="loginPassword" aria-label="Toggle password">Show</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="check">
+              <input id="rememberMe" type="checkbox" checked>
+              <span>Keep me signed in (7 days)</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-primary" id="loginSubmit">Sign In to Dashboard →</button>
+
+          <div class="demo-box">
+            <div class="demo-info">
+              <small>DEMO ADMINISTRATOR</small>
+              <span class="mono">{{ demo_email }} · Safety@2026</span>
+            </div>
+            <button type="button" class="btn-demo" id="fillDemoBtn">Fill Demo</button>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="auth-form hidden" autocomplete="on">
+          <div class="field">
+            <label for="regName">Full Name</label>
+            <input id="regName" type="text" placeholder="Haruki Sato" required autocomplete="name">
+          </div>
+
+          <div class="field">
+            <label for="regEmail">Work Email</label>
+            <input id="regEmail" type="email" placeholder="haruki@smartfactory.jp" required autocomplete="email">
+          </div>
+
+          <div class="field">
+            <label for="regRole">Role</label>
+            <select id="regRole">
+              <option value="Safety Operator">Safety Operator</option>
+              <option value="Safety Engineer">Safety Engineer</option>
+              <option value="Floor Supervisor">Floor Supervisor</option>
+              <option value="Safety Director">Safety Director</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="regPassword">Password (min 6 characters)</label>
+            <div class="pw-wrap">
+              <input id="regPassword" type="password" placeholder="Create a strong password" required minlength="6" autocomplete="new-password">
+              <button type="button" class="pw-toggle" data-target="regPassword" aria-label="Toggle password">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" id="regSubmit">Create Operator Account →</button>
+        </form>
+
+        <div class="card-foot">
+          <span class="sec-dot"></span>
+          <span>Local SQLite Auth · Hashed Passwords · HttpOnly Session</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const alertBox = $("authAlert");
+      const showAlert = (msg, ok = false) => {
+        alertBox.textContent = msg;
+        alertBox.className = "alert-box show " + (ok ? "ok" : "err");
+      };
+      const clearAlert = () => { alertBox.className = "alert-box"; alertBox.textContent = ""; };
+
+      // Mode switch
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode;
+          document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+          $("loginForm").classList.toggle("hidden", mode !== "login");
+          $("registerForm").classList.toggle("hidden", mode !== "register");
+          $("formHeading").textContent = mode === "login" ? "Sign in to Control Room" : "Create Operator Account";
+          clearAlert();
+        });
+      });
+
+      // Password toggles
+      document.querySelectorAll(".pw-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = $(btn.dataset.target);
+          const show = inp.type === "password";
+          inp.type = show ? "text" : "password";
+          btn.textContent = show ? "Hide" : "Show";
+        });
+      });
+
+      // Demo credentials helper
+      $("fillDemoBtn").addEventListener("click", () => {
+        $("loginEmail").value = "{{ demo_email }}";
+        $("loginPassword").value = "Safety@2026";
+        clearAlert();
+      });
+
+      // Login submit
+      $("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const btn = $("loginSubmit");
+        btn.disabled = true;
+        btn.textContent = "Authenticating...";
+        try {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: $("loginEmail").value.trim(),
+              password: $("loginPassword").value,
+              remember: $("rememberMe").checked,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showAlert(data.error || "Sign in failed.");
+            return;
+          }
+          showAlert("Authenticated. Launching dashboard...", true);
+          window.location.href = data.redirect || "/";
+        } catch {
+          showAlert("Network error. Please confirm the server is running.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Sign In to Dashboard →";
+        }
+      });
+
+      // Register submit
+      $("registerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const btn = $("regSubmit");
+        btn.disabled = true;
+        btn.textContent = "Creating account...";
+        try {
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              full_name: $("regName").value.trim(),
+              email: $("regEmail").value.trim(),
+              role: $("regRole").value,
+              password: $("regPassword").value,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showAlert(data.error || "Account creation failed.");
+            return;
+          }
+          showAlert("Account created. Entering Control Room...", true);
+          window.location.href = data.redirect || "/";
+        } catch {
+          showAlert("Network error. Please confirm the server is running.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Create Operator Account →";
+        }
+      });
+
+      // Subtle animated 3D factory background
+      const cv = $("bg3d");
+      if (typeof window.THREE !== "undefined") {
+        const THREE = window.THREE;
+        const ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
+        ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b0f15);
+        scene.fog = new THREE.Fog(0x0b0f15, 28, 72);
+        const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 150);
+
+        scene.add(new THREE.HemisphereLight(0x8ec5ff, 0x11161f, 0.9));
+        const key = new THREE.DirectionalLight(0xffd36e, 0.95);
+        key.position.set(-16, 26, 18);
+        scene.add(key);
+        const rim = new THREE.PointLight(0x4cc2e8, 22, 48);
+        rim.position.set(16, 12, -10);
+        scene.add(rim);
+
+        const grid = new THREE.GridHelper(64, 32, 0x2c3c52, 0x18212e);
+        scene.add(grid);
+
+        const matSteel = new THREE.MeshStandardMaterial({ color: 0x243142, roughness: 0.55, metalness: 0.45 });
+        const matAmber = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.35, metalness: 0.25, emissive: 0x3b2b00 });
+        const matRed = new THREE.MeshBasicMaterial({ color: 0xe5484d, transparent: true, opacity: 0.22, side: 2 });
+        const matGreen = new THREE.MeshBasicMaterial({ color: 0x3dc47e, transparent: true, opacity: 0.2, side: 2 });
+
+        // Racks
+        for (let i = -2; i <= 2; i++) {
+          for (let lv = 0; lv < 3; lv++) {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.18, 1.5), matAmber);
+            beam.position.set(i * 6.5, 0.8 + lv * 1.8, -10);
+            scene.add(beam);
+            const crate = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.1, 1.1), matSteel);
+            crate.position.set(i * 6.5, 1.45 + lv * 1.8, -10);
+            scene.add(crate);
+          }
+        }
+
+        // Zones
+        const z1 = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), matGreen);
+        z1.rotation.x = -Math.PI / 2; z1.position.set(-10, 0.04, 5); scene.add(z1);
+        const z2 = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), matRed);
+        z2.rotation.x = -Math.PI / 2; z2.position.set(10, 0.04, 4); scene.add(z2);
+        const e2 = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(12, 10)), new THREE.LineBasicMaterial({ color: 0xe5484d }));
+        e2.rotation.x = -Math.PI / 2; e2.position.set(10, 0.06, 4); scene.add(e2);
+
+        // Animated forklift
+        const fk = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 2.8), matAmber);
+        body.position.y = 0.8; fk.add(body);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.3), matSteel);
+        cab.position.set(0, 1.8, -0.3); fk.add(cab);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(4.1, 4.35, 64), new THREE.MeshBasicMaterial({ color: 0xf2b705, transparent: true, opacity: 0.55, side: 2 }));
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; fk.add(ring);
+        fk.position.set(0, 0, -2.5);
+        scene.add(fk);
+
+        const resize = () => {
+          ren.setSize(innerWidth, innerHeight, false);
+          cam.aspect = innerWidth / innerHeight;
+          cam.updateProjectionMatrix();
+        };
+        addEventListener("resize", resize);
+        resize();
+
+        let t = 0;
+        const animate = () => {
+          t += 0.005;
+          cam.position.set(Math.sin(t * 0.45) * 28 - 4, 16 + Math.sin(t * 0.3) * 2, Math.cos(t * 0.45) * 28);
+          cam.lookAt(-2, 1.5, -1);
+          fk.position.x = Math.sin(t * 1.3) * 14;
+          fk.rotation.y = Math.cos(t * 1.3) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          ren.render(scene, cam);
+          requestAnimationFrame(animate);
+        };
+        animate();
+      }
+    })();
+  </script>
+</body>
+</html>

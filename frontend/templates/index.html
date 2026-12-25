@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartFactory Japan | AI Floor Safety Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <div class="shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="hazard-mark" aria-hidden="true"></div>
+        <div class="brand-text">
+          <strong>SMARTFACTORY JAPAN</strong>
+          <span>AI FLOOR SAFETY CONTROL</span>
+        </div>
+      </div>
+
+      <div class="nav-group-label">MONITORING</div>
+      <nav class="nav" id="nav">
+        <button class="nav-btn active" data-view="overview">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-btn" data-view="twin">
+          <svg viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>
+          <span>3D Floor Twin</span>
+          <span class="nav-badge">LIVE</span>
+        </button>
+        <button class="nav-btn" data-view="ppe">
+          <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v4H3v2h18v-2h-2V9a7 7 0 0 0-7-7z"/><path d="M5 17v1a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4v-1"/></svg>
+          <span>PPE Analytics</span>
+        </button>
+        <button class="nav-btn" data-view="zones">
+          <svg viewBox="0 0 24 24"><polygon points="4 6 12 3 20 8 18 19 6 20 4 6"/><circle cx="12" cy="12" r="2.5"/></svg>
+          <span>Zones &amp; Tracking</span>
+        </button>
+
+        <div class="nav-group-label">MEDIA &amp; DATA</div>
+        <button class="nav-btn" data-view="videos">
+          <svg viewBox="0 0 24 24"><rect x="2" y="4" width="15" height="16" rx="2"/><polygon points="17 9 22 6 22 18 17 15 17 9"/></svg>
+          <span>Video Library</span>
+        </button>
+        <button class="nav-btn" data-view="reports">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>Reports &amp; Models</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-chip"><span class="pulse" id="liveDot"></span><span id="feedLabel">Dashboard ready</span></div>
+        <div class="sidebar-meta">Backend: Flask + OpenCV + YOLO<br>Local workspace telemetry</div>
+      </div>
+    </aside>
+
+    <!-- Main area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">☰</button>
+        <div class="topbar-title">
+          <span class="crumb">SMARTFACTORY JAPAN / CONTROL CENTER</span>
+          <h1 id="pageTitle">Safety Overview</h1>
+        </div>
+        <div class="topbar-spacer"></div>
+        <div class="status-badge" id="systemBadge">SYSTEM NOMINAL</div>
+        <button class="btn btn-ghost btn-sm" id="refreshBtn" title="Refresh data">↻ Refresh</button>
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="user-menu" id="userMenu">
+          <div class="user-avatar" id="userAvatar">{{ user.initials if user else 'OP' }}</div>
+          <div class="user-info">
+            <strong id="userName">{{ user.full_name if user else 'Operator' }}</strong>
+            <span id="userRole">{{ user.role if user else 'Safety Operator' }}</span>
+          </div>
+          <button class="btn btn-ghost btn-sm logout-btn" id="logoutBtn" title="Sign out">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ================= OVERVIEW ================= -->
+        <section class="view active" id="view-overview">
+          <div class="kpi-grid">
+            <div class="kpi" style="--accent: var(--cyan)">
+              <span class="kpi-label">Person Detections (PPE Run)</span>
+              <strong class="kpi-val" id="ovPersons">—</strong>
+              <span class="kpi-sub" id="ovPersonsSub">Across analyzed frames</span>
+            </div>
+            <div class="kpi" style="--accent: var(--amber)">
+              <span class="kpi-label">Overall PPE Compliance</span>
+              <strong class="kpi-val" id="ovCompliance">—</strong>
+              <span class="kpi-sub" id="ovComplianceSub">Helmet, vest &amp; mask</span>
+            </div>
+            <div class="kpi" style="--accent: var(--red)">
+              <span class="kpi-label">Restricted Zone Violations</span>
+              <strong class="kpi-val" id="ovViolations">—</strong>
+              <span class="kpi-sub" id="ovViolationsSub">Logged intrusion events</span>
+            </div>
+            <div class="kpi" style="--accent: var(--green)">
+              <span class="kpi-label">Analyzed Videos / Reports</span>
+              <strong class="kpi-val" id="ovAssets">—</strong>
+              <span class="kpi-sub" id="ovAssetsSub">Outputs &amp; tracking CSVs</span>
+            </div>
+          </div>
+
+          <div class="grid-2-1">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>PPE Detection Timeline</h2>
+                  <p>Average persons and missing PPE detections per frame bucket</p>
+                </div>
+                <button class="btn btn-sm" data-goto="ppe">Open PPE Analytics →</button>
+              </div>
+              <div class="chart-box" style="height: 270px">
+                <canvas id="ovChart"></canvas>
+              </div>
+              <div class="legend-row">
+                <span><i style="background: var(--cyan)"></i>Persons</span>
+                <span><i style="background: var(--red)"></i>Missing Helmets</span>
+                <span><i style="background: var(--amber)"></i>Missing Vests</span>
+                <span><i style="background: #b07cff"></i>Missing Masks</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Compliance Breakdown</h2>
+                  <p>Observed vs missing PPE detections</p>
+                </div>
+              </div>
+              <div class="gauge-list" id="ovGauges"></div>
+              <div class="mini-stats">
+                <div><small>Tracked Workers (S1)</small><b id="ovWorkersS1">—</b></div>
+                <div><small>Forklift BBoxes (S3)</small><b id="ovForklifts">—</b></div>
+                <div><small>Live Sessions</small><b id="ovLive">—</b></div>
+                <div><small>AI Models</small><b id="ovModels">—</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-1-1">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Recent Safety Alerts</h2>
+                  <p>Highest-risk PPE frames &amp; zone entries</p>
+                </div>
+                <button class="btn btn-sm" data-goto="zones">Inspect Zones →</button>
+              </div>
+              <div class="alert-list" id="ovAlerts"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Latest Analyzed Footage</h2>
+                  <p>Click any output video to play or scrub frames</p>
+                </div>
+                <button class="btn btn-sm" data-goto="videos">View All Videos →</button>
+              </div>
+              <div class="thumb-grid" id="ovThumbs"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 3D FLOOR TWIN ================= -->
+        <section class="view" id="view-twin">
+          <div class="twin-layout">
+            <div class="twin-stage">
+              <div class="twin-kpis">
+                <div class="tkpi" style="--accent: var(--cyan)"><small>Workers on Floor</small><b id="twWorkers">0</b></div>
+                <div class="tkpi" style="--accent: var(--amber)"><small>Forklifts Active</small><b id="twForklifts">0</b></div>
+                <div class="tkpi" style="--accent: var(--red)"><small>Open Alerts</small><b id="twAlerts">0</b></div>
+                <div class="tkpi" style="--accent: var(--green)"><small>Safe-Zone Compliance</small><b id="twCompliance">100%</b></div>
+              </div>
+              <div class="twin-viewport" id="twinViewport">
+                <canvas id="twinCanvas"></canvas>
+                <div class="twin-bar top-left" id="twinCams">
+                  <button class="tbtn active" data-cam="orbit">Orbit</button>
+                  <button class="tbtn" data-cam="top">Top</button>
+                  <button class="tbtn" data-cam="fork">Forklift POV</button>
+                  <button class="tbtn" data-cam="sweep">Auto-Sweep</button>
+                  <button class="tbtn" id="twinResetCam" title="Reset camera">Reset</button>
+                </div>
+                <div class="twin-bar bottom-left" id="twinLayers">
+                  <button class="tbtn active" data-layer="zones">Zones</button>
+                  <button class="tbtn active" data-layer="radius">Radius</button>
+                  <button class="tbtn active" data-layer="cameras">Cameras</button>
+                  <button class="tbtn active" data-layer="racks">Racks</button>
+                  <button class="tbtn active" data-layer="conveyor">Line</button>
+                  <button class="tbtn active" data-layer="grid">Grid</button>
+                </div>
+                <div class="twin-banner" id="twinBanner">ALL CLEAR</div>
+                <div class="twin-hud">
+                  <span class="twin-mode" id="twinSource">SIMULATION FEED</span>
+                  <span class="twin-fps" id="twinFps">-- FPS</span>
+                </div>
+              </div>
+              <div class="twin-controls-strip">
+                <button class="tbtn active" id="twinPauseBtn">⏸ Pause</button>
+                <div class="speed-group" id="twinSpeed">
+                  <small>Speed</small>
+                  <button class="tbtn" data-speed="0.5">0.5×</button>
+                  <button class="tbtn active" data-speed="1">1×</button>
+                  <button class="tbtn" data-speed="2">2×</button>
+                </div>
+                <label class="radius-control">
+                  <small>Warning Radius: <b id="radiusVal">4.8 m</b></small>
+                  <input type="range" id="radiusSlider" min="3" max="8" step="0.2" value="4.8">
+                </label>
+                <span class="twin-tip">Drag to orbit · Scroll to zoom · Click actor to inspect</span>
+              </div>
+            </div>
+
+            <aside class="twin-side">
+              <div class="selected-card" id="twinSelected" style="display:none"></div>
+              <div class="tabs" id="twinTabs">
+                <button class="active" data-ttab="alerts">Alerts</button>
+                <button data-ttab="workers">Workers</button>
+                <button data-ttab="vehicles">Vehicles</button>
+              </div>
+              <div class="twin-list" id="twinList"></div>
+              <div class="twin-hint">
+                Connect live YOLO detections via <code>POST /api/detections</code> or launch with <code>--live-api http://127.0.0.1:5001/api/detections</code>.
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ================= PPE ANALYTICS ================= -->
+        <section class="view" id="view-ppe">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <label for="ppeFileSelect">Dataset:</label>
+              <select id="ppeFileSelect" class="select"></select>
+              <span class="muted" id="ppeMeta">—</span>
+            </div>
+            <a class="btn btn-sm" id="ppeDownload" href="#" download>↓ Download CSV</a>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi" style="--accent: var(--green)">
+              <span class="kpi-label">Helmet Compliance</span>
+              <strong class="kpi-val" id="ppeHelmetRate">—</strong>
+              <span class="kpi-sub" id="ppeHelmetCounts">—</span>
+            </div>
+            <div class="kpi" style="--accent: var(--amber)">
+              <span class="kpi-label">Safety Vest Compliance</span>
+              <strong class="kpi-val" id="ppeVestRate">—</strong>
+              <span class="kpi-sub" id="ppeVestCounts">—</span>
+            </div>
+            <div class="kpi" style="--accent: var(--cyan)">
+              <span class="kpi-label">Mask Compliance</span>
+              <strong class="kpi-val" id="ppeMaskRate">—</strong>
+              <span class="kpi-sub" id="ppeMaskCounts">—</span>
+            </div>
+            <div class="kpi" style="--accent: var(--red)">
+              <span class="kpi-label">Peak Missing Helmets</span>
+              <strong class="kpi-val" id="ppePeak">—</strong>
+              <span class="kpi-sub" id="ppePeakSub">—</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Frame-by-Frame Safety Detections</h2>
+                <p>Hover across the timeline to inspect exact per-bucket averages. Counts represent detections across frames, not unique workers.</p>
+              </div>
+              <div class="legend-row compact">
+                <span><i style="background: var(--cyan)"></i>Persons</span>
+                <span><i style="background: var(--green)"></i>Helmets</span>
+                <span><i style="background: var(--red)"></i>Missing Helmets</span>
+                <span><i style="background: var(--amber)"></i>Missing Vests</span>
+              </div>
+            </div>
+            <div class="chart-box" style="height: 310px">
+              <canvas id="ppeChart"></canvas>
+              <div class="chart-tooltip" id="ppeTooltip"></div>
+            </div>
+          </div>
+
+          <div class="grid-1-1">
+            <div class="panel">
+              <div class="panel-head">
+                <div><h2>Detection Totals Comparison</h2><p>Detected PPE vs missing PPE events</p></div>
+              </div>
+              <div class="chart-box" style="height: 240px">
+                <canvas id="ppeBarChart"></canvas>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div><h2>Highest-Risk Frames</h2><p>Sorted by total missing PPE detections</p></div>
+              </div>
+              <div class="table-wrap" style="max-height: 240px">
+                <table class="data-table">
+                  <thead><tr><th>Frame</th><th>Time</th><th>Persons</th><th>No Helmet</th><th>No Vest</th><th>No Mask</th></tr></thead>
+                  <tbody id="ppeRiskBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= ZONES & TRACKING ================= -->
+        <section class="view" id="view-zones">
+          <div class="kpi-grid">
+            <div class="kpi" style="--accent: var(--red)">
+              <span class="kpi-label">Configured Zones</span>
+              <strong class="kpi-val" id="znCount">—</strong>
+              <span class="kpi-sub" id="znMeta">restricted_zones.json</span>
+            </div>
+            <div class="kpi" style="--accent: var(--amber)">
+              <span class="kpi-label">Zone Violations</span>
+              <strong class="kpi-val" id="znViolations">—</strong>
+              <span class="kpi-sub">restricted_zone_violations.csv</span>
+            </div>
+            <div class="kpi" style="--accent: var(--cyan)">
+              <span class="kpi-label">Stage 1 Worker Tracks</span>
+              <strong class="kpi-val" id="znS1">—</strong>
+              <span class="kpi-sub" id="znS1Sub">Avg confidence</span>
+            </div>
+            <div class="kpi" style="--accent: var(--green)">
+              <span class="kpi-label">Stage 2 / Forklift Records</span>
+              <strong class="kpi-val" id="znS2">—</strong>
+              <span class="kpi-sub" id="znS2Sub">Tracking rows logged</span>
+            </div>
+          </div>
+
+          <div class="grid-2-1">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Camera-Space Floor Map (1920 × 1080)</h2>
+                  <p>Restricted zone polygon overlaid with real worker &amp; forklift tracks</p>
+                </div>
+                <div class="toggle-group" id="zoneLayerToggles">
+                  <button class="tbtn active" data-zlayer="zone">Zone Polygon</button>
+                  <button class="tbtn active" data-zlayer="stage1">Stage 1 Workers</button>
+                  <button class="tbtn active" data-zlayer="stage2">Stage 2 Tracks</button>
+                  <button class="tbtn active" data-zlayer="forklifts">Forklift Boxes</button>
+                </div>
+              </div>
+              <div class="chart-box map-box">
+                <canvas id="zoneCanvas"></canvas>
+              </div>
+              <div class="legend-row">
+                <span><i style="background: var(--red)"></i>Restricted Zone A</span>
+                <span><i style="background: var(--cyan)"></i>Stage 1 Worker Tracks</span>
+                <span><i style="background: var(--green)"></i>Stage 2 Tracks</span>
+                <span><i style="background: var(--amber)"></i>Forklift Detections (Scaled)</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div><h2>Zone Violation Log</h2><p>Recorded restricted area entries</p></div>
+              </div>
+              <div class="alert-list" id="zoneViolList"></div>
+              <div class="divider"></div>
+              <div class="panel-head" style="margin-top: 12px">
+                <div><h2>Forklift Stage 3 Summary</h2><p>forklift_tracking_report.csv</p></div>
+              </div>
+              <div class="table-wrap" style="max-height: 200px">
+                <table class="data-table">
+                  <thead><tr><th>Frame</th><th>ID</th><th>Conf</th><th>BBox</th></tr></thead>
+                  <tbody id="forkliftBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIDEO LIBRARY & ANALYZER ================= -->
+        <section class="view" id="view-videos">
+          <div class="grid-2-1">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 id="vidTitle">Select a Video</h2>
+                  <p id="vidMeta">OpenCV frame &amp; MJPEG streaming (supports FMP4 / mp4v natively in browser)</p>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-sm btn-accent" id="vidPlayBtn">▶ Play Stream</button>
+                  <a class="btn btn-sm" id="vidDownload" href="#" download>↓ Download MP4</a>
+                </div>
+              </div>
+              <div class="video-player">
+                <img id="vidImg" alt="Video preview frame">
+                <div class="video-placeholder" id="vidPlaceholder">Select a video from the list to inspect frames</div>
+              </div>
+              <div class="scrubber-row">
+                <input type="range" id="vidScrub" min="0" max="100" value="0">
+                <span class="mono" id="vidFrameInfo">Frame 0 / 0</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div><h2>Run PPE Video Analyzer</h2><p>Upload factory footage to execute <code>safety_analyzer.py</code></p></div>
+              </div>
+              <form id="analyzeForm" class="upload-box">
+                <input type="file" id="videoInput" accept=".mp4,.avi,.mov,.mkv" required>
+                <div class="upload-label">
+                  <strong>Choose Factory Video</strong>
+                  <span id="chosenFileName">MP4, AVI, MOV or MKV (max 250 MB)</span>
+                </div>
+                <button type="submit" class="btn btn-accent" style="width: 100%; margin-top: 12px" id="analyzeBtn">
+                  Start AI Safety Analysis
+                </button>
+              </form>
+              <div class="jobs-wrap" id="jobsWrap">
+                <div class="muted" style="font-size: 12px; padding: 8px 0">No analysis jobs queued in this session.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div><h2>Analyzed Output Videos</h2><p>Located in <code>outputs/</code></p></div>
+            </div>
+            <div class="video-grid" id="videoList"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div><h2>Forklift Prompt Test Frames</h2><p>Saved verification frames in <code>outputs/forklift_prompt_tests/</code></p></div>
+            </div>
+            <div class="image-grid" id="imageGallery"></div>
+          </div>
+        </section>
+
+        <!-- ================= REPORTS & MODELS ================= -->
+        <section class="view" id="view-reports">
+          <div class="grid-2-1">
+            <div class="panel">
+              <div class="panel-head">
+                <div><h2>CSV Reports &amp; Session Logs</h2><p>Preview or download generated datasets across outputs, reports, and live sessions</p></div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>File</th><th>Category</th><th>Rows</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
+                  <tbody id="reportsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div><h2>AI Model Weights</h2><p>Local PyTorch / YOLO weights discovered in workspace</p></div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Model</th><th>Path</th><th>Size</th></tr></thead>
+                  <tbody id="modelsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" id="reportPreviewPanel" style="display: none">
+            <div class="panel-head">
+              <div><h2 id="previewTitle">Report Preview</h2><p id="previewSub"></p></div>
+              <div class="btn-row">
+                <a class="btn btn-sm" id="previewDownload" href="#" download>↓ Download Full CSV</a>
+                <button class="btn btn-sm" id="closePreviewBtn">✕ Close</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height: 360px">
+              <table class="data-table">
+                <thead id="previewHead"></thead>
+                <tbody id="previewBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="modal" id="imgModal">
+    <div class="modal-inner">
+      <button class="modal-close" id="modalClose">✕</button>
+      <img id="modalImg" alt="Preview">
+      <div class="modal-cap" id="modalCap"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>
